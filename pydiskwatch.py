@@ -3,6 +3,7 @@
 import json
 import os
 import subprocess
+import sys
 from datetime import datetime
 
 from dotenv import load_dotenv as env
@@ -21,11 +22,31 @@ def process_output(output: list) -> list | None:
             return splited_line[4]
 
 
+def print_progress(current, total, host):
+    """Print progress to stderr: an in-place bar on a terminal, one line per host otherwise."""
+    if sys.stderr.isatty():
+        width = 20
+        filled = width * current // total
+        bar = "#" * filled + "-" * (width - filled)
+        print(
+            f"\r[{bar}] {current}/{total}  {host}\033[K",
+            end="",
+            file=sys.stderr,
+            flush=True,
+        )
+        if current == total:
+            print(file=sys.stderr)
+    else:
+        print(f"{current}/{total} {host}", file=sys.stderr, flush=True)
+
+
 def get_disk_space_from_host_list(hosts):
     """Get disk usage from a list of hosts by running df -h on each host."""
     result = {}
     timestamp = datetime.now().strftime("%Y-%m-%d")
-    for host in hosts:
+    total = len(hosts)
+    for i, host in enumerate(hosts, start=1):
+        print_progress(i, total, host)
         output = (
             subprocess.check_output(["ssh", host, "df -h"], text=True)
             .strip()
